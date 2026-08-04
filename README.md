@@ -4,6 +4,7 @@ Removes the traces Calibre leaves inside your EPUB files, and puts the
 container back into shape.
 
 ```sh
+exorcise book.epub                 # what is wrong with this book?
 exorcise dirty.epub clean.epub     # write a repaired copy
 exorcise -i book.epub              # repair a book in place
 exorcise -i *.epub                 # repair a whole shelf
@@ -61,13 +62,19 @@ Run `exorcise --list-operations` for the current list:
 ## Usage
 
 ```
+exorcise [OPTIONS] <FILE>
 exorcise [OPTIONS] <SRC> <DST>
 exorcise [OPTIONS] --in-place <FILE>...
 ```
 
-Without `--in-place` exactly two paths are expected and the source is never
-written to. That is the default because overwriting a book is destructive and
+A single file is *inspected*: you get the same report as `--dry-run` and the
+book is not touched, which makes asking "what is wrong with this one?" the
+shortest command there is. Two paths write a repaired copy, leaving the source
+alone. Only `--in-place` overwrites a book — because that is destructive, and
 should be something you asked for.
+
+`--json` works in all three modes, so `exorcise --json book.epub | jq …` is a
+fine way to look at a book programmatically.
 
 Options:
 
@@ -81,14 +88,15 @@ Options:
 
 ### Exit status
 
-| Code | Meaning                                                     |
-| ---- | ----------------------------------------------------------- |
-| `0`  | Success — or, under `--dry-run`, nothing needs repair       |
-| `1`  | `--dry-run` only: at least one book needs repair            |
-| `2`  | Error (unreadable file, not an EPUB, refused to overwrite)  |
+| Code | Meaning                                                       |
+| ---- | ------------------------------------------------------------- |
+| `0`  | Success — or, when nothing was written, nothing needs repair  |
+| `1`  | Nothing written: at least one book needs repair               |
+| `2`  | Error (unreadable file, not an EPUB, refused to overwrite)    |
 
-So `exorcise -n -i *.epub` works as a check in a script, while a plain
-`exorcise -i *.epub` exits `0` whether or not it had anything to do.
+So `exorcise book.epub` and `exorcise -n -i *.epub` work as checks in a script,
+while a plain `exorcise -i *.epub` exits `0` whether or not it had anything to
+do.
 
 ## Safety
 

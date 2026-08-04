@@ -11,10 +11,10 @@ use cli::output::{emit_json, emit_json_error, render_operations, render_report};
 
 use exorcise::{RepairOptions, RunReport, default_operations, repair};
 
-// 0 = success, 1 = "there is something to fix" (only meaningful under
-// --dry-run, where nothing was written), 2 = error. Repairing successfully
-// is a success, so a plain `exorcise -i *.epub` exits 0 whether or not it
-// changed anything.
+// 0 = success, 1 = "there is something to fix" (only meaningful for a run
+// that wrote nothing: --dry-run, or inspecting a single book), 2 = error.
+// Repairing successfully is a success, so a plain `exorcise -i *.epub` exits
+// 0 whether or not it changed anything.
 const EXIT_OK: i32 = 0;
 const EXIT_NEEDS_REPAIR: i32 = 1;
 const EXIT_ERROR: i32 = 2;
@@ -66,22 +66,24 @@ fn run(cli: &Cli) -> anyhow::Result<i32> {
         return Ok(EXIT_OK);
     }
 
-    let jobs = cli.plan().map_err(|e| anyhow::anyhow!(e))?;
+    // Whether anything may be written is the plan's call, not the flag's: a
+    // single path without a destination is an inspection.
+    let plan = cli.plan().map_err(|e| anyhow::anyhow!(e))?;
     let options = RepairOptions {
-        dry_run: cli.dry_run,
+        dry_run: plan.dry_run,
         force: cli.force,
     };
 
     // One bad book among many must not abort the rest of the shelf, so
     // failures are collected and reported at the end.
-    let mut reports = Vec::with_capacity(jobs.len());
+    let mut reports = Vec::with_capacity(plan.jobs.len());
     let mut failed = false;
 
-    for job in &jobs {
+    for job in &plan.jobs {
         match repair(&job.source, &job.target, &operations, options) {
             Ok(report) => {
                 if !cli.json && !cli.quiet {
-                    render_report(&mut stdout, &report, cli.dry_run)?;
+                    render_report(&mut stdout, &report, plan.dry_run)?;
                 }
                 reports.push(report);
             }
@@ -97,7 +99,7 @@ fn run(cli: &Cli) -> anyhow::Result<i32> {
     }
 
     let run_report = RunReport {
-        dry_run: cli.dry_run,
+        dry_run: plan.dry_run,
         reports,
     };
     if cli.json {
@@ -108,9 +110,9 @@ fn run(cli: &Cli) -> anyhow::Result<i32> {
     if failed {
         return Ok(EXIT_ERROR);
     }
-    // Only --dry-run distinguishes "found something" from "did something";
-    // a real run that repaired a book succeeded.
-    if cli.dry_run && run_report.any_findings() {
+    // Only a run that wrote nothing distinguishes "found something" from
+    // "did something"; a real run that repaired a book succeeded.
+    if plan.dry_run && run_report.any_findings() {
         return Ok(EXIT_NEEDS_REPAIR);
     }
     Ok(EXIT_OK)

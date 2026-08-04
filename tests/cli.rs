@@ -115,17 +115,57 @@ fn copy_mode_rejects_a_wrong_number_of_paths() {
 
     cmd()
         .arg(&src)
-        .assert()
-        .code(2)
-        .stderr(contains("--in-place"));
-
-    cmd()
-        .arg(&src)
         .arg(dir.path().join("b.epub"))
         .arg(dir.path().join("c.epub"))
         .assert()
         .code(2)
         .stderr(contains("exactly 2 paths"));
+}
+
+#[test]
+fn a_single_book_is_inspected_and_left_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let dirty = write_book(dir.path(), "dirty.epub", &dirty_book());
+    let clean = write_book(dir.path(), "clean.epub", &clean_book());
+    let before = fs::read(&dirty).unwrap();
+
+    // Same run as `-n -i`: report, exit 1, write nothing.
+    cmd()
+        .arg(&dirty)
+        .assert()
+        .code(1)
+        .stdout(contains("needs repair"))
+        .stdout(contains("META-INF/calibre_bookmarks.txt"));
+    assert_eq!(
+        fs::read(&dirty).unwrap(),
+        before,
+        "inspecting must not write"
+    );
+
+    cmd().arg(&clean).assert().success().stdout(contains("ok"));
+}
+
+#[test]
+fn inspecting_a_single_book_can_report_as_json() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = write_book(dir.path(), "dirty.epub", &dirty_book());
+
+    let output = cmd()
+        .arg("--json")
+        .arg(&src)
+        .assert()
+        .code(1)
+        .get_output()
+        .stdout
+        .clone();
+
+    let doc: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(doc["dry_run"], true);
+    assert_eq!(doc["reports"][0]["written"], false);
+    assert_eq!(
+        doc["reports"][0]["findings"][0]["entry"],
+        "META-INF/calibre_bookmarks.txt"
+    );
 }
 
 #[test]

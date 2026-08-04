@@ -2,7 +2,20 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com).
 
-## [Unreleased]
+## [0.1.1] - 2026-08-05
+
+### Added
+
+- **`exorcise FILE`** inspects a single book: the report you previously needed `-n -i` for is now
+  what a lone filename does. Nothing is written, the exit status is still `1` when the book needs
+  repair, and `--json` works as usual — so `exorcise --json book.epub | jq …` is enough to look at
+  a book programmatically
+
+### Changed
+
+- **A single path is no longer an error.** It used to be rejected with "expected a source and a
+  destination"; it now inspects that file. Two paths (`SRC DST`) and `--in-place` are unchanged,
+  and overwriting a book still requires `--in-place`
 
 ## [0.1.0] - 2026-07-26
 
